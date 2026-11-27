@@ -1,0 +1,349 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userRole() {
+      return signedIn()
+        ? get(/databases/$(database)/documents/Users/$(request.auth.uid)).data.role
+        : '';
+    }
+    // Admin privileges come only from a trusted Firebase Admin SDK custom claim.
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true
+        && request.auth.token.email_verified == true
+        && userRole() == 'admin';
+    }
+    function isCitizen() { return signedIn() && userRole() == 'citizen' && request.auth.token.admin != true; }
+    function isFieldOfficer() { return signedIn() && userRole() == 'field_officer'; }
+    function isOwner(data) { return signedIn() && data.userId == request.auth.uid; }
+    function isAssignedOfficer(complaintId) {
+      return isFieldOfficer()
+        && exists(/databases/$(database)/documents/Complaints/$(complaintId))
+        && get(/databases/$(database)/documents/Complaints/$(complaintId)).data.assignedOfficerUid == request.auth.uid;
+    }
+    function adminTransition(from, to) {
+      return (from == 'Submitted' && (to == 'Under Verification' || to == 'In Progress' || to == 'Rejected'))
+        || (from == 'Under Verification' && (to == 'Assigned to Department' || to == 'In Progress' || to == 'Rejected'))
+        || (from == 'Assigned to Department' && (to == 'In Progress' || to == 'Rejected'))
+        || (from == 'In Progress' && (to == 'Resolved' || to == 'Rejected'));
+    }
+    function officerTransition(from, to) {
+      return (from == 'Assigned to Department' && to == 'In Progress')
+        || (from == 'In Progress' && to == 'Resolved');
+    }
+    function validOfficer(uid) {
+      return uid == '' || get(/databases/$(database)/documents/Users/$(uid)).data.role == 'field_officer';
+    }
+    function validComplaintDepartment(name) {
+      return name in ['Road Maintenance','Water Supply','Electricity','Sanitation','Other'];
+    }
+    function validPriority(value) { return value in ['HIGH','MEDIUM','LOW']; }
+    function complaintRead(data, complaintId) {
+      return isOwner(data) || isAdmin() || isAssignedOfficer(complaintId);
+    }
+    function initialComplaint(complaintId, data) {
+      return signedIn() && userRole() == 'citizen' && data.userId == request.auth.uid
+        && data.currentStatus == 'Submitted'
+        && data.keys().hasAll(['complaintId','userId','title','description','category','currentStatus','createdAt','updatedAt'])
+        && data.complaintId == complaintId && data.title is string && data.title.size() >= 5
+        && data.description is string && data.description.size() >= 15
+        && data.get('assignedDepartment','') == ''
+        && data.get('assignedOfficerUid','') == ''
+        && data.get('rejectionReason','') == ''
+        && data.get('resolutionRemarks','') == ''
+        && data.get('priority','') in ['','HIGH','MEDIUM','LOW']
+        && data.get('priorityReason','') is string
+        && data.get('prioritySource','') in ['','rule_based_v1']
+        && data.get('priorityUpdatedBy','') in ['','system']
+        && data.get('priorityUpdatedAt',0) is int
+        && (data.get('priority','') == '' || (data.get('priorityReason','').size() >= 5
+          && data.get('priorityReason','').size() <= 300 && data.get('priorityUpdatedAt',0) > 0));
+    }
+    function allowedAdminUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['currentStatus','updatedAt','assignedDepartment','assignedOfficerUid','assignedAdminUid','departmentAssignedAt','rejectionReason','resolutionRemarks','priority','priorityReason','prioritySource','priorityUpdatedBy','priorityUpdatedAt'])
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.complaintId == resource.data.complaintId
+        && request.resource.data.get('assignedOfficerUid','') is string
+        && validOfficer(request.resource.data.get('assignedOfficerUid',''))
+        && (!changed.hasAny(['assignedDepartment','assignedAdminUid','departmentAssignedAt'])
+          || (validComplaintDepartment(request.resource.data.get('assignedDepartment',''))
+            && request.resource.data.get('assignedAdminUid','') == request.auth.uid
+            && request.resource.data.get('departmentAssignedAt',0) is int
+            && request.resource.data.get('departmentAssignedAt',0) > 0))
+        && (!changed.hasAny(['priority','priorityReason','prioritySource','priorityUpdatedBy','priorityUpdatedAt'])
+          || (validPriority(request.resource.data.get('priority',''))
+            && request.resource.data.get('priorityReason','') is string
+            && request.resource.data.get('priorityReason','').size() >= 5
+            && request.resource.data.get('priorityReason','').size() <= 300
+            && request.resource.data.get('prioritySource','') == 'admin_override'
+            && request.resource.data.get('priorityUpdatedBy','') == request.auth.uid
+            && request.resource.data.get('priorityUpdatedAt',0) is int
+            && request.resource.data.get('priorityUpdatedAt',0) > 0))
+        && (!changed.hasAny(['currentStatus'])
+          || adminTransition(resource.data.currentStatus,request.resource.data.currentStatus))
+        && (request.resource.data.currentStatus != 'Assigned to Department'
+          || request.resource.data.get('assignedDepartment','') is string
+             && request.resource.data.get('assignedDepartment','').size() > 0)
+        && (request.resource.data.currentStatus != 'Rejected'
+          || request.resource.data.get('rejectionReason','') is string
+             && request.resource.data.get('rejectionReason','').size() > 0)
+        && (request.resource.data.currentStatus != 'Resolved'
+          || request.resource.data.get('resolutionRemarks','') is string
+             && request.resource.data.get('resolutionRemarks','').size() > 0);
+    }
+    function allowedOfficerUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['currentStatus','updatedAt','resolutionRemarks'])
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.complaintId == resource.data.complaintId
+        && officerTransition(resource.data.currentStatus,request.resource.data.currentStatus)
+        && (request.resource.data.currentStatus != 'Resolved'
+          || request.resource.data.get('resolutionRemarks','') is string
+             && request.resource.data.get('resolutionRemarks','').size() > 0);
+    }
+    function ownerImageAttachment() {
+      let changed=request.resource.data.diff(resource.data).affectedKeys();
+      return isOwner(resource.data) && changed.hasOnly(['imageUrl','imageUrls','updatedAt'])
+        && resource.data.get('imageUrl','') == ''
+        && resource.data.get('imageUrls',[]).size() == 0
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.size() > 0
+        && request.resource.data.imageUrls is list
+        && request.resource.data.imageUrls.size() > 0
+        && request.resource.data.imageUrls.size() <= 5
+        && request.resource.data.imageUrls[0] == request.resource.data.imageUrl;
+    }
+    function historyTargetsCurrentComplaint(data, afterData) {
+      return data.status == afterData.currentStatus
+        && data.complaintId == afterData.complaintId;
+    }
+    function validNotificationCreate(notificationId) {
+      let notification = request.resource.data;
+      let complaintPath = /databases/$(database)/documents/Complaints/$(notification.complaintId);
+      let beforeData = get(complaintPath).data;
+      let afterData = getAfter(complaintPath).data;
+      return isAdmin() && exists(complaintPath)
+        && notification.keys().hasAll(['notificationId','userId','complaintId','title','message','type','value','createdAt','isRead','actorUid'])
+        && notification.keys().hasOnly(['notificationId','userId','complaintId','title','message','type','value','createdAt','isRead','actorUid'])
+        && notification.notificationId == notificationId
+        && notification.complaintId is string && notification.complaintId.size() > 0
+        && notification.userId == afterData.userId
+        && notification.actorUid == request.auth.uid
+        && notification.title is string && notification.title.size() > 0 && notification.title.size() <= 100
+        && notification.message is string && notification.message.size() > 0 && notification.message.size() <= 500
+        && notification.createdAt is int && notification.createdAt > 0
+        && notification.isRead == false
+        && ((notification.type == 'status' && notification.value == afterData.currentStatus
+              && beforeData.currentStatus != afterData.currentStatus)
+          || (notification.type == 'department' && notification.value == afterData.get('assignedDepartment','')
+              && beforeData.get('assignedDepartment','') != afterData.get('assignedDepartment','')));
+    }
+    function validHistoryCreate() {
+      let event = request.resource.data;
+      let complaintId = event.complaintId;
+      let path = /databases/$(database)/documents/Complaints/$(complaintId);
+      let after = getAfter(path).data;
+      return signedIn() && event.actorUid == request.auth.uid
+        && event.keys().hasAll(['complaintId','fromStatus','status','actorUid','timestamp'])
+        && event.complaintId is string && event.status is string
+        && historyTargetsCurrentComplaint(event,after)
+        && ((!exists(path) && event.fromStatus == '' && event.status == 'Submitted' && userRole() == 'citizen' && after.userId == request.auth.uid)
+          || (isAdmin() && exists(path) && get(path).data.currentStatus == event.fromStatus
+            && adminTransition(event.fromStatus,event.status))
+          || (isAssignedOfficer(complaintId) && exists(path)
+            && get(path).data.currentStatus == event.fromStatus
+            && officerTransition(event.fromStatus,event.status)));
+    }
+
+    match /Users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'citizen'
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if signedIn() && request.auth.uid == uid
+        && resource.data.role == request.resource.data.role
+        && request.resource.data.role in ['citizen','admin','field_officer']
+        && request.resource.data.get('uid',uid) == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email','displayName']);
+      allow delete: if false;
+    }
+
+    match /Complaints/{complaintId} {
+      allow create: if initialComplaint(complaintId,request.resource.data);
+      allow get, list: if complaintRead(resource.data,complaintId);
+      allow update: if (isAdmin() && allowedAdminUpdate())
+        || ownerImageAttachment()
+        || (isAssignedOfficer(complaintId) && allowedOfficerUpdate());
+      allow delete: if isAdmin();
+    }
+
+    function validFeedbackCreate(complaintId) {
+      let data = request.resource.data;
+      let complaintPath = /databases/$(database)/documents/Complaints/$(complaintId);
+      let complaint = get(complaintPath).data;
+      return isCitizen() && exists(complaintPath)
+        && data.keys().hasAll(['complaintId','citizenUid','rating','comment','satisfaction','submittedAt','assignedDepartment','category','complaintTitle'])
+        && data.keys().hasOnly(['complaintId','citizenUid','rating','comment','satisfaction','submittedAt','assignedDepartment','category','complaintTitle'])
+        && data.complaintId == complaintId
+        && data.citizenUid == request.auth.uid
+        && complaint.userId == request.auth.uid
+        && complaint.currentStatus == 'Resolved'
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 1000
+        && data.satisfaction in ['', 'Very satisfied', 'Satisfied', 'Neutral', 'Dissatisfied', 'Very dissatisfied']
+        && data.submittedAt is int && data.submittedAt > 0
+        && data.assignedDepartment == complaint.get('assignedDepartment','')
+        && data.category == complaint.category
+        && data.complaintTitle == complaint.title;
+    }
+
+    match /ComplaintFeedback/{complaintId} {
+      // Transaction pre-reads need to be allowed when the feedback document does not exist yet.
+      allow get: if isAdmin() || (isCitizen()
+        && exists(/databases/$(database)/documents/Complaints/$(complaintId))
+        && get(/databases/$(database)/documents/Complaints/$(complaintId)).data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isCitizen() && resource.data.citizenUid == request.auth.uid);
+      allow create: if validFeedbackCreate(complaintId);
+      // Feedback is immutable to preserve audit integrity and the one-feedback-per-complaint rule.
+      allow update, delete: if false;
+    }
+
+    match /ComplaintStatusHistory/{eventId} {
+      allow read: if signedIn() && (
+        isAdmin()
+        || (resource.data.complaintId is string
+          && exists(/databases/$(database)/documents/Complaints/$(resource.data.complaintId))
+          && (isOwner(get(/databases/$(database)/documents/Complaints/$(resource.data.complaintId)).data)
+            || isAssignedOfficer(resource.data.complaintId))));
+      allow create: if validHistoryCreate();
+      allow update, delete: if false;
+    }
+
+    match /Departments/{departmentId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /Assignments/{assignmentId} {
+      allow read: if isAdmin() || (isFieldOfficer() && resource.data.assignedOfficerUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+    match /Notifications/{notificationId} {
+      allow get, list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if validNotificationCreate(notificationId);
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && resource.data.isRead == false
+        && request.resource.data.isRead == true
+        && request.resource.data.readAt is int
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead','readAt']);
+      allow delete: if false;
+    }
+
+    // SLA policy is editable/readable only by verified admins. Scheduled Functions use Admin SDK.
+    match /SystemConfig/escalation {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['highPriorityHours','mediumPriorityHours','lowPriorityHours','approachingHours','repeatEscalationHours','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasAll(['highPriorityHours','mediumPriorityHours','lowPriorityHours','approachingHours','repeatEscalationHours','updatedAt','updatedBy'])
+        && request.resource.data.highPriorityHours is int && request.resource.data.highPriorityHours >= 1 && request.resource.data.highPriorityHours <= 720
+        && request.resource.data.mediumPriorityHours is int && request.resource.data.mediumPriorityHours >= 1 && request.resource.data.mediumPriorityHours <= 720
+        && request.resource.data.lowPriorityHours is int && request.resource.data.lowPriorityHours >= 1 && request.resource.data.lowPriorityHours <= 720
+        && request.resource.data.approachingHours is int && request.resource.data.approachingHours >= 1 && request.resource.data.approachingHours <= 72
+        && request.resource.data.repeatEscalationHours is int && request.resource.data.repeatEscalationHours >= 1 && request.resource.data.repeatEscalationHours <= 720
+        && request.resource.data.updatedAt is int && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // Immutable alert records are written only by the trusted Admin SDK escalation function.
+    match /AdminEscalations/{alertId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Ward directory is populated only from verified municipal data; the app never seeds sample wards.
+    match /Wards/{wardId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Predictor documents contain derived aggregates only, never raw complaint descriptions or user IDs.
+    match /CivicHotspots/{hotspotId} {
+      allow get, list: if isAdmin() || (isCitizen() && resource.data.isPublished == true && resource.data.isActive == true);
+      allow create, update: if isAdmin()
+        && request.resource.data.hotspotId == hotspotId
+        && request.resource.data.algorithm == 'rule_based_recurring_v1'
+        && request.resource.data.isActive is bool
+        && request.resource.data.category is string
+        && request.resource.data.riskLevel in ['LOW','MEDIUM','HIGH']
+        && request.resource.data.complaintCount is int
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number;
+      allow delete: if isAdmin();
+    }
+
+    match /PredictorAlerts/{alertId} {
+      allow get, list, create, update, delete: if isAdmin();
+    }
+
+    match /PreventiveMaintenanceTasks/{taskId} {
+      allow get, list: if isAdmin() || (isCitizen() && resource.data.isPublished == true);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll(['taskId','title','description','areaLabel','category','department','scheduledDate','expectedCompletionDate','status','isPublished','beforePhotoPath','afterPhotoPath','createdBy','createdAt','updatedAt'])
+        && request.resource.data.taskId == taskId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 4 && request.resource.data.title.size() <= 90
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10 && request.resource.data.description.size() <= 1000
+        && request.resource.data.areaLabel is string
+        && request.resource.data.areaLabel.size() >= 2 && request.resource.data.areaLabel.size() <= 120
+        && request.resource.data.category in ['Roads','Garbage','Water','Streetlight','Drainage','Other']
+        && request.resource.data.details is string
+        && request.resource.data.department in ['Roads Department','Sanitation Department','Water Supply Department','Electricity Department','Drainage Department','Municipal Services']
+        && request.resource.data.scheduledDate is int
+        && request.resource.data.expectedCompletionDate is int
+        && request.resource.data.expectedCompletionDate >= request.resource.data.scheduledDate
+        && request.resource.data.status == 'Planned'
+        && request.resource.data.isPublished == false
+        && request.resource.data.beforePhotoPath is string
+        && request.resource.data.afterPhotoPath is string
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int
+        && request.resource.data.updatedAt >= request.resource.data.createdAt
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isPublished','status','updatedAt','updatedBy','publishedAt','publishedBy','afterPhotoPath'])
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt is int
+        && request.resource.data.status in ['Planned','Scheduled','In Progress','Completed']
+        && request.resource.data.isPublished is bool
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
+          || request.resource.data.status == resource.data.status
+          || (resource.data.status == 'Planned' && request.resource.data.status == 'In Progress')
+          || (resource.data.status == 'Scheduled' && request.resource.data.status == 'In Progress')
+          || (resource.data.status == 'In Progress' && request.resource.data.status == 'Completed'))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['afterPhotoPath'])
+          || request.resource.data.afterPhotoPath is string)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['publishedBy'])
+          || request.resource.data.publishedBy == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /HotspotEvidence/{evidenceId} {
+      allow create: if isCitizen()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.hotspotId is string
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && exists(/databases/$(database)/documents/CivicHotspots/$(request.resource.data.hotspotId))
+        && get(/databases/$(database)/documents/CivicHotspots/$(request.resource.data.hotspotId)).data.isPublished == true;
+      allow get, list: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if false;
+    }
+  }
+}

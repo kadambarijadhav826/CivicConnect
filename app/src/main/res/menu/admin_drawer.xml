@@ -1,0 +1,7 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item android:id="@+id/adminOverview" android:icon="@drawable/ic_nav_home" android:title="Overview" />
+        <item android:id="@+id/adminReports" android:icon="@drawable/ic_nav_reports" android:title="Complaint operations" />
+        <item android:id="@+id/adminIntelligence" android:icon="@drawable/ic_nav_profile" android:title="City intelligence" />
+    </group>
+</menu>

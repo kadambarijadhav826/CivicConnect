@@ -1,0 +1,98 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/bg_screen" android:fitsSystemWindows="true"
+    android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingStart="18dp" android:paddingTop="24dp"
+        android:paddingEnd="18dp" android:paddingBottom="28dp">
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
+            android:layout_height="wrap_content" app:cardBackgroundColor="@color/emerald"
+            app:cardCornerRadius="26dp" app:cardElevation="2dp" app:strokeWidth="0dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:background="@drawable/bg_hero_gradient"
+                android:paddingStart="22dp" android:paddingTop="24dp" android:paddingEnd="22dp" android:paddingBottom="22dp">
+                <TextView android:layout_width="44dp" android:layout_height="44dp" android:gravity="center"
+                    android:text="CC" android:textColor="@color/ink" android:textSize="14sp"
+                    android:textStyle="bold" android:background="@drawable/bg_teal_pill" />
+                <TextView android:id="@+id/authHeading" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="17dp"
+                    android:text="Welcome to\nCivicConnect" android:textColor="@color/ink"
+                    android:textSize="30sp" android:textStyle="bold" />
+                <TextView android:id="@+id/authSubtitle" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="7dp"
+                    android:text="Sign in to report issues and follow their progress."
+                    android:textColor="@color/ink" android:textSize="15sp" android:lineSpacingExtra="2dp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/surface" app:cardCornerRadius="24dp"
+            app:cardElevation="2dp" app:strokeColor="@color/line" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="22dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="YOUR CIVICCONNECT ACCOUNT" android:textColor="@color/muted"
+                    android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.1" />
+                <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="17dp"
+                    android:hint="Email address" app:boxBackgroundMode="outline"
+                    app:boxCornerRadiusTopStart="14dp" app:boxCornerRadiusTopEnd="14dp"
+                    app:boxCornerRadiusBottomStart="14dp" app:boxCornerRadiusBottomEnd="14dp">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/email"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:inputType="textEmailAddress" android:autofillHints="emailAddress" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:hint="Password" app:endIconMode="password_toggle" app:boxBackgroundMode="outline"
+                    app:boxCornerRadiusTopStart="14dp" app:boxCornerRadiusTopEnd="14dp"
+                    app:boxCornerRadiusBottomStart="14dp" app:boxCornerRadiusBottomEnd="14dp">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/password"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:inputType="textPassword" android:autofillHints="password" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <TextView android:id="@+id/forgot" android:layout_width="match_parent"
+                    android:layout_height="48dp" android:gravity="end|center_vertical"
+                    android:paddingEnd="4dp" android:text="Forgot password?"
+                    android:textColor="@color/report_sky_dark" android:textSize="14sp" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/login"
+                    android:layout_width="match_parent" android:layout_height="56dp"
+                    android:layout_marginTop="3dp" android:text="Sign in" app:cornerRadius="16dp" />
+                <ProgressBar android:id="@+id/authProgress" style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent" android:layout_height="4dp"
+                    android:layout_marginTop="12dp" android:indeterminate="true" android:visibility="gone" />
+                <TextView android:id="@+id/authProgressMessage" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                    android:gravity="center" android:textColor="@color/muted" android:textSize="14sp"
+                    android:visibility="gone" />
+                <TextView android:id="@+id/authErrorMessage" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                    android:background="@color/emerald_tint" android:padding="12dp"
+                    android:textColor="@color/ink" android:textSize="14sp" android:visibility="gone"
+                    android:accessibilityLiveRegion="polite" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/register"
+                    style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent"
+                    android:layout_height="54dp" android:layout_marginTop="13dp"
+                    android:text="Create citizen account" app:strokeColor="@color/report_sky_dark" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/sendVerificationEmail"
+                    style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent"
+                    android:layout_height="54dp" android:layout_marginTop="10dp"
+                    android:text="Send verification email" android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/checkVerification"
+                    style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent"
+                    android:layout_height="50dp" android:text="I verified my email — check again"
+                    android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/adminLogin"
+                    style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent"
+                    android:layout_height="50dp" android:layout_marginTop="4dp"
+                    android:text="Administrator sign in" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:layout_marginTop="14dp"
+            android:text="Your reports stay linked to your signed-in account."
+            android:textColor="@color/muted" android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>

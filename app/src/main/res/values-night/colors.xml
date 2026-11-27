@@ -1,0 +1,13 @@
+<resources>
+    <color name="background">#17263D</color>
+    <color name="ink">#F4F7FB</color>
+    <color name="muted">#B5C3D3</color>
+    <color name="surface">#21334D</color>
+    <color name="line">#3B526E</color>
+    <color name="emerald_tint">#2E5068</color>
+    <color name="gold_tint">#573B50</color>
+    <color name="command_surface">#1D2D45</color>
+    <color name="command_surface_alt">#263B58</color>
+    <color name="command_line">#435C79</color>
+    <color name="command_muted">#C8D6E4</color>
+</resources>

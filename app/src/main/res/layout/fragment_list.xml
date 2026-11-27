@@ -1,0 +1,28 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/bg_screen"
+    android:paddingStart="22dp" android:paddingTop="22dp" android:paddingEnd="22dp" android:paddingBottom="12dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="COMMUNITY  ·  ACTIVITY" android:textColor="@color/champagne_gold"
+        android:textSize="12sp" android:letterSpacing="0.12" android:textStyle="bold" />
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="My reports" android:textColor="@color/ink" android:textSize="30sp"
+        android:textStyle="bold" android:layout_marginTop="6dp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Follow each report from submission through city response."
+        android:textColor="@color/muted" android:textSize="15sp" android:layout_marginTop="4dp" />
+    <com.google.android.material.textfield.TextInputLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="20dp" android:hint="Search your reports"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+        <com.google.android.material.textfield.TextInputEditText android:id="@+id/search"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="52dp" android:singleLine="true" android:inputType="text" />
+    </com.google.android.material.textfield.TextInputLayout>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/list"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="12dp" android:clipToPadding="false" android:paddingBottom="8dp" />
+    <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@drawable/bg_premium_card" android:text="Your submitted reports will appear here."
+        android:textColor="@color/muted" android:gravity="center" android:padding="28dp" />
+</LinearLayout>

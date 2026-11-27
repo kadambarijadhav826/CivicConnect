@@ -1,0 +1,10 @@
+<resources>
+    <color name="report_sky">#83CFF4</color>
+    <color name="report_navy">#263B58</color>
+    <color name="report_ice">#FFFFFF</color>
+    <color name="report_cream">#F9DCEB</color>
+    <color name="report_gold">#D993B5</color>
+    <color name="report_muted">#718096</color>
+    <color name="report_line">#EAD7E1</color>
+    <color name="report_sky_dark">#4387B0</color>
+</resources>

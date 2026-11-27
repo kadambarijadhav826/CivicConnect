@@ -1,0 +1,20 @@
+<resources>
+    <color name="charcoal_green">#263B58</color>
+    <color name="forest_green">#354F70</color>
+    <color name="emerald">#83CFF4</color>
+    <color name="champagne_gold">#D993B5</color>
+    <color name="warm_sand">#F9DCEB</color>
+    <color name="cream">#FFF5FA</color>
+    <color name="background">#F9DCEB</color>
+    <color name="ink">#263B58</color>
+    <color name="muted">#718096</color>
+    <color name="white">#FFFFFF</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="line">#EAD7E1</color>
+    <color name="emerald_tint">#DDF2FC</color>
+    <color name="gold_tint">#FBEAF2</color>
+    <color name="command_surface">#1D2D45</color>
+    <color name="command_surface_alt">#263B58</color>
+    <color name="command_line">#435C79</color>
+    <color name="command_muted">#C8D6E4</color>
+</resources>
