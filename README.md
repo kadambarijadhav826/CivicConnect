@@ -171,7 +171,23 @@ Do not include screenshots that expose real citizen names, addresses, complaint 
 
 ## Team contributions
 
-No team-member names or individual contribution details were supplied for this README. Add the actual team roster and verified contributions here; no names or work attribution have been invented.
+Kadambari Jadhav – Project Lead & Developer
+
+* Frontend development using Java and XML.
+* Backend integration and core application implementation.
+* Application functionality and module development.
+* Project presentation and PPT preparation.
+
+Madhushree – Documentation & Backend Support
+
+* Project report preparation.
+* Assistance with backend development.
+* Project documentation and academic paperwork.
+
+Jayashree – Documentation
+
+* Project report preparation.
+* Academic project documentation support.
 
 ## Security and deployment status
 
